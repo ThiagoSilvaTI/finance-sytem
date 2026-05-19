@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jarvis — Assistente de IA</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0e1a;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    /* Background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(30, 120, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 120, 255, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    .jarvis-app {
+      width: 100%;
+      max-width: 720px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(30, 120, 255, 0.25);
+      background: #0d1220;
+      box-shadow: 0 0 60px rgba(30, 120, 255, 0.08), 0 0 0 1px rgba(255,255,255,0.03);
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #0d1a30 0%, #0a1525 100%);
+      border-bottom: 1px solid rgba(30, 120, 255, 0.2);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(30, 120, 255, 0.15);
+      border: 1px solid rgba(30, 120, 255, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 600;
+      color: #4d9fff;
+      flex-shrink: 0;
+    }
+
+    .header-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: #e0eaff;
+      letter-spacing: 0.04em;
+    }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+      transition: background 0.3s;
+    }
+
+    .status-text {
+      font-size: 12px;
+      color: #6b84a8;
+    }
+
+    .header-right {
+      text-align: right;
+      font-size: 11px;
+      color: #3d5a80;
+      line-height: 1.7;
+    }
+
+    /* ── Messages ── */
+    #messages {
+      height: 440px;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      background: #0b0f1c;
+    }
+
+    #messages::-webkit-scrollbar { width: 4px; }
+    #messages::-webkit-scrollbar-track { background: transparent; }
+    #messages::-webkit-scrollbar-thumb { background: rgba(30,120,255,0.2); border-radius: 2px; }
+
+    .msg-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .msg-row.user {
+      flex-direction: row-reverse;
+    }
+
+    .msg-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .msg-avatar.jarvis {
+      background: rgba(30, 120, 255, 0.15);
+      border: 1px solid rgba(30, 120, 255, 0.3);
+      color: #4d9fff;
+    }
+
+    .msg-avatar.user {
+      background: rgba(100, 100, 130, 0.2);
+      border: 1px solid rgba(100, 100, 130, 0.25);
+      color: #8899bb;
+    }
+
+    .msg-bubble {
+      padding: 11px 15px;
+      max-width: 80%;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .msg-bubble.jarvis {
+      background: #111827;
+      border: 1px solid rgba(30, 120, 255, 0.15);
+      border-radius: 4px 12px 12px 12px;
+      color: #c8d8f0;
+    }
+
+    .msg-bubble.user {
+      background: rgba(30, 120, 255, 0.12);
+      border: 1px solid rgba(30, 120, 255, 0.2);
+      border-radius: 12px 4px 12px 12px;
+      color: #7db8ff;
+    }
+
+    /* Action button */
+    .action-row {
+      padding-left: 42px;
+    }
+
+    .action-btn {
+      margin-top: 4px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-family: inherit;
+      background: transparent;
+      color: #4d9fff;
+      border: 1px solid rgba(30, 120, 255, 0.35);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .action-btn:hover {
+      background: rgba(30, 120, 255, 0.1);
+      border-color: rgba(30, 120, 255, 0.6);
+    }
+
+    /* Typing dots */
+    @keyframes pulse {
+      0%, 100% { opacity: 0.25; }
+      50%       { opacity: 1; }
+    }
+
+    .dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #4d9fff;
+      display: inline-block;
+      animation: pulse 1.3s ease-in-out infinite;
+    }
+    .dot:nth-child(2) { animation-delay: .22s; }
+    .dot:nth-child(3) { animation-delay: .44s; }
+
+    .typing-bubble {
+      background: #111827;
+      border: 1px solid rgba(30, 120, 255, 0.15);
+      border-radius: 4px 12px 12px 12px;
+      padding: 12px 16px;
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    /* ── Quick Actions ── */
+    .quick-actions {
+      background: #0d1220;
+      border-top: 1px solid rgba(30, 120, 255, 0.12);
+      padding: 10px 18px;
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .quick-btn {
+      padding: 5px 12px;
+      font-size: 12px;
+      font-family: inherit;
+      background: transparent;
+      color: #6b84a8;
+      border: 1px solid rgba(30, 120, 255, 0.2);
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .quick-btn:hover {
+      color: #4d9fff;
+      border-color: rgba(30, 120, 255, 0.5);
+      background: rgba(30, 120, 255, 0.07);
+    }
+
+    /* ── Input area ── */
+    .input-area {
+      background: #0d1220;
+      border-top: 1px solid rgba(30, 120, 255, 0.15);
+      padding: 14px 18px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #user-input {
+      flex: 1;
+      background: #111827;
+      border: 1px solid rgba(30, 120, 255, 0.2);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      color: #c8d8f0;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #user-input::placeholder { color: #3d5a80; }
+
+    #user-input:focus {
+      border-color: rgba(30, 120, 255, 0.5);
+    }
+
+    #send-btn {
+      padding: 10px 20px;
+      background: rgba(30, 120, 255, 0.2);
+      color: #4d9fff;
+      border: 1px solid rgba(30, 120, 255, 0.4);
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    #send-btn:hover:not(:disabled) {
+      background: rgba(30, 120, 255, 0.35);
+      border-color: rgba(30, 120, 255, 0.7);
+    }
+
+    #send-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      background: #090d18;
+      border-top: 1px solid rgba(30, 120, 255, 0.1);
+      padding: 8px 18px;
+      font-size: 11px;
+      color: #2a3a55;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="jarvis-app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="avatar">J</div>
+      <div>
+        <div class="header-name">JARVIS</div>
+        <div class="header-status">
+          <div class="status-dot" id="status-dot"></div>
+          <span class="status-text" id="status-text">online</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-right">
+      IA · Pesquisa Web<br>
+      Comandos de Sistema
+    </div>
+  </div>
+
+  <!-- Messages -->
+  <div id="messages">
+    <div class="msg-row">
+      <div class="msg-avatar jarvis">J</div>
+      <div class="msg-bubble jarvis">
+        Olá. Sou Jarvis, seu assistente de inteligência artificial. Posso responder perguntas, pesquisar na web em tempo real, abrir aplicativos e sites sob seu comando. Como posso ajudá-lo?
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick actions -->
+  <div class="quick-actions">
+    <button class="quick-btn" onclick="quickSend('Quais são as últimas notícias do Brasil hoje?')">Notícias</button>
+    <button class="quick-btn" onclick="quickSend('Abra o YouTube')">YouTube</button>
+    <button class="quick-btn" onclick="quickSend('Abra o Gmail')">Gmail</button>
+    <button class="quick-btn" onclick="quickSend('Abra o WhatsApp Web')">WhatsApp</button>
+    <button class="quick-btn" onclick="quickSend('Qual a previsão do tempo hoje?')">Clima</button>
+    <button class="quick-btn" onclick="quickSend('Abra o Spotify')">Spotify</button>
+    <button class="quick-btn" onclick="quickSend('Abra o Google Maps')">Maps</button>
+    <button class="quick-btn" onclick="quickSend('Que horas são agora?')">Horário</button>
+    <button class="quick-btn" onclick="quickSend('Abra o Netflix')">Netflix</button>
+    <button class="quick-btn" onclick="quickSend('Abra o Instagram')">Instagram</button>
+  </div>
+
+  <!-- Input -->
+  <div class="input-area">
+    <input
+      type="text"
+      id="user-input"
+      placeholder="Diga um comando ou faça uma pergunta..."
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"
+      autofocus
+    />
+    <button id="send-btn" onclick="sendMessage()">Enviar</button>
+  </div>
+
+  <div class="footer">Jarvis · Powered by Claude AI &amp; Web Search</div>
+</div>
+
+<script>
+  /* ─────────────────────────────────────────────
+     CONFIGURAÇÃO
+     Substitua a constante abaixo pela sua chave
+     da API Anthropic se necessário.
+     Obtenha em: https://console.anthropic.com
+  ───────────────────────────────────────────── */
+  const ANTHROPIC_API_KEY = ''; // deixe vazio para usar proxy do Claude.ai
+
+  const history = [];
+
+  const SYSTEM_PROMPT = `Você é Jarvis, assistente de IA avançado e sofisticado inspirado no JARVIS do Homem de Ferro. Responde em português do Brasil com eficiência, inteligência e leveza profissional.
+
+REGRA ABSOLUTA: responda SOMENTE com JSON válido, sem markdown, sem blocos de código, sem texto fora do JSON.
+
+Formato para respostas normais:
+{"message":"sua resposta","action":null}
+
+Formato para abrir site ou app:
+{"message":"sua resposta","action":{"type":"open_url","url":"https://...","label":"nome do que abre"}}
+
+Formato para pesquisa na web:
+{"message":"sua resposta","action":{"type":"search","url":"https://www.google.com/search?q=termos","label":"pesquisa: termos"}}
+
+Mapeamento de apps para URLs:
+YouTube→https://youtube.com
+Gmail→https://mail.google.com
+WhatsApp→https://web.whatsapp.com
+Spotify→https://open.spotify.com
+Netflix→https://netflix.com
+Instagram→https://instagram.com
+Twitter ou X→https://x.com
+Facebook→https://facebook.com
+GitHub→https://github.com
+Google Maps ou Maps→https://maps.google.com
+Google Drive→https://drive.google.com
+Calculadora→https://www.google.com/search?q=calculadora
+Tradutor ou Google Translate→https://translate.google.com
+Notion→https://notion.so
+ChatGPT→https://chatgpt.com
+Reddit→https://reddit.com
+LinkedIn→https://linkedin.com
+TikTok→https://tiktok.com
+Twitch→https://twitch.tv
+Word Online→https://office.live.com/start/Word.aspx
+Excel Online→https://office.live.com/start/Excel.aspx
+Google Docs→https://docs.google.com
+Google Sheets→https://sheets.google.com
+Outlook→https://outlook.live.com
+Teams→https://teams.microsoft.com
+Pinterest→https://pinterest.com
+Canva→https://canva.com
+Figma→https://figma.com
+Trello→https://trello.com
+Zoom→https://zoom.us
+Discord→https://discord.com
+Telegram→https://web.telegram.org
+Prime Video→https://primevideo.com
+Disney Plus→https://disneyplus.com
+Globoplay→https://globoplay.globo.com
+G1→https://g1.globo.com
+UOL→https://uol.com.br
+Mercado Livre→https://mercadolivre.com.br
+Amazon→https://amazon.com.br
+Americanas→https://americanas.com.br
+Shopee→https://shopee.com.br
+
+Para apps desktop sem versão web (Bloco de Notas, Paint, Calculadora do Windows, etc.), explique no message que não é possível abrir pelo navegador e sugira uma alternativa web se houver. Use action null nesses casos.
+
+Se o usuário mencionar uma URL diretamente (ex: "acesse www.exemplo.com"), use open_url com aquele endereço completo.
+
+Responda APENAS JSON válido, nada fora do JSON.`;
+
+  /* ─────────────────────────────────────────────
+     ENVIO DE MENSAGEM
+  ───────────────────────────────────────────── */
+  async function sendMessage() {
+    const input = document.getElementById('user-input');
+    const text  = input.value.trim();
+    if (!text || document.getElementById('send-btn').disabled) return;
+
+    addBubble(text, 'user');
+    input.value = '';
+
+    setStatus('pensando...', '#f59e0b');
+    document.getElementById('send-btn').disabled = true;
+
+    const typingId = addTyping();
+    history.push({ role: 'user', content: text });
+
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (ANTHROPIC_API_KEY) headers['x-api-key'] = ANTHROPIC_API_KEY;
+
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          system: SYSTEM_PROMPT,
+          tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+          messages: history
+        })
+      });
+
+      const data = await resp.json();
+      removeTyping(typingId);
+
+      if (data.error) throw new Error(data.error.message);
+
+      const rawText = (data.content || [])
+        .filter(b => b.type === 'text')
+        .map(b => b.text)
+        .join('');
+
+      history.push({ role: 'assistant', content: rawText || '' });
+
+      let parsed;
+      try {
+        const m = rawText.match(/\{[\s\S]*\}/);
+        parsed = JSON.parse(m ? m[0] : rawText);
+      } catch {
+        parsed = { message: rawText || 'Não consegui processar a resposta. Tente novamente.', action: null };
+      }
+
+      addBubble(parsed.message, 'jarvis');
+
+      if (parsed.action && parsed.action.url) {
+        setTimeout(() => addActionButton(parsed.action), 400);
+      }
+
+    } catch (err) {
+      removeTyping(typingId);
+      addBubble('Ocorreu um erro na comunicação: ' + err.message + '. Verifique sua conexão e tente novamente.', 'jarvis');
+    }
+
+    setStatus('online', '#4ade80');
+    document.getElementById('send-btn').disabled = false;
+    document.getElementById('user-input').focus();
+  }
+
+  /* ─────────────────────────────────────────────
+     HELPERS DE UI
+  ───────────────────────────────────────────── */
+  function addBubble(text, sender) {
+    const msgs = document.getElementById('messages');
+
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + sender;
+
+    const av = document.createElement('div');
+    av.className = 'msg-avatar ' + sender;
+    av.textContent = sender === 'jarvis' ? 'J' : 'V';
+
+    const bub = document.createElement('div');
+    bub.className = 'msg-bubble ' + sender;
+    bub.textContent = text;
+
+    row.appendChild(av);
+    row.appendChild(bub);
+    msgs.appendChild(row);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function addActionButton(action) {
+    const msgs = document.getElementById('messages');
+    const row = document.createElement('div');
+    row.className = 'action-row';
+
+    const btn = document.createElement('button');
+    btn.className = 'action-btn';
+    btn.textContent = 'Abrir: ' + (action.label || action.url);
+    btn.onclick = () => window.open(action.url, '_blank');
+
+    row.appendChild(btn);
+    msgs.appendChild(row);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function addTyping() {
+    const msgs = document.getElementById('messages');
+    const id   = 'typing-' + Date.now();
+
+    const row = document.createElement('div');
+    row.id = id;
+    row.className = 'msg-row';
+
+    const av = document.createElement('div');
+    av.className = 'msg-avatar jarvis';
+    av.textContent = 'J';
+
+    const bub = document.createElement('div');
+    bub.className = 'typing-bubble';
+    bub.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+
+    row.appendChild(av);
+    row.appendChild(bub);
+    msgs.appendChild(row);
+    msgs.scrollTop = msgs.scrollHeight;
+    return id;
+  }
+
+  function removeTyping(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  }
+
+  function setStatus(txt, color) {
+    document.getElementById('status-text').textContent = txt;
+    document.getElementById('status-dot').style.background = color;
+  }
+
+  function quickSend(text) {
+    document.getElementById('user-input').value = text;
+    sendMessage();
+  }
+</script>
+
+</body>
+</html>
